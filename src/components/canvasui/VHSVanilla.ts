@@ -49,6 +49,7 @@ const DEFAULTS: Required<VHSOptions> = {
 type PaintableCanvas = HTMLCanvasElement & {
   onpaint?: (() => void) | null;
   requestPaint?: () => void;
+  content?: string;
 };
 
 type ElementImageContext = CanvasRenderingContext2D & {
@@ -214,15 +215,25 @@ void main () {
   outColor = vec4(col, alpha);
 }`;
 
-export function supportsHtmlInCanvas(): boolean {
-  if (typeof document === "undefined") return false;
-  const probe = document.createElement("canvas") as PaintableCanvas;
-  const ctx = probe.getContext("2d") as ElementImageContext | null;
+// Chrome 155+ replaced `layoutsubtree` with `content="drawable"` (plus a
+// `drawable` attribute on each drawn element). Builds 147-156 can expose
+// drawElementImage behind a flag while only understanding the old markup, so
+// check that the `content` attribute round-trips, not just that methods exist.
+function canDrawElements(canvas: PaintableCanvas): boolean {
+  const ctx = canvas.getContext("2d") as ElementImageContext | null;
   return Boolean(
     ctx &&
     typeof ctx.drawElementImage === "function" &&
-    typeof probe.requestPaint === "function",
+    typeof canvas.requestPaint === "function" &&
+    canvas.content === "drawable",
   );
+}
+
+export function supportsHtmlInCanvas(): boolean {
+  if (typeof document === "undefined") return false;
+  const probe = document.createElement("canvas") as PaintableCanvas;
+  probe.setAttribute("content", "drawable");
+  return canDrawElements(probe);
 }
 
 export function createVHS(
@@ -243,11 +254,7 @@ export function createVHS(
 
   const sourceCtx = source.getContext("2d") as ElementImageContext | null;
   const paintable = source as PaintableCanvas;
-  const htmlInCanvas = Boolean(
-    sourceCtx &&
-    typeof sourceCtx.drawElementImage === "function" &&
-    typeof paintable.requestPaint === "function",
-  );
+  const htmlInCanvas = Boolean(sourceCtx) && canDrawElements(paintable);
 
   let contentDirty = false;
   let wake = () => {};

@@ -62,8 +62,8 @@ export function VHS({ children, className, style, ...options }: VHSProps) {
     <div className={className} style={{ position: "relative", ...style }}>
       <canvas
         ref={sourceRef}
-        // @ts-expect-error experimental html-in-canvas attribute
-        layoutsubtree="true"
+        // html-in-canvas (Chrome 155+); replaces the old `layoutsubtree`
+        content="drawable"
         suppressHydrationWarning
         style={
           native
@@ -75,6 +75,8 @@ export function VHS({ children, className, style, ...options }: VHSProps) {
           <div
             ref={contentRef}
             data-vhs-content
+            // @ts-expect-error experimental html-in-canvas attribute
+            drawable=""
             style={{
               position: "relative",
               width: "100%",
